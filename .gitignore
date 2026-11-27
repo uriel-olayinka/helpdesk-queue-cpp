@@ -2,6 +2,7 @@ helpdesk
 test_m1
 test_m2
 test_m3
+test_m4
 *.exe
 *.o
 .DS_Store

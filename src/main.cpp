@@ -2,8 +2,10 @@
 #include <sstream>
 #include <string>
 #include <vector>
+#include <iomanip>
 #include "HelpDesk.h"
 #include "Utils.h"
+#include "Simulation.h"
 
 // Shows a prompt and returns the trimmed answer
 std::string ask(const std::string& prompt) {
@@ -25,6 +27,7 @@ void printHelp() {
               << "  undo                  reverse the last add, serve or cancel\n"
               << "  load <file>           add tickets from a CSV file\n"
               << "  save <file>           save the waiting line to a CSV file\n"
+              << "  simulate <file>       compare waits with 1 and 2 agents\n"
               << "  history               show the action log (newest first)\n"
               << "  help                  show this list\n"
               << "  quit                  exit\n";
@@ -157,6 +160,34 @@ void handleSave(const HelpDesk& desk, const std::string& path) {
     std::cout << "Saved " << desk.line().size() << " waiting ticket(s) to " << path << ".\n";
 }
 
+// Handles "simulate <file>": replays the day with 1 and 2 agents and reports the waits
+void handleSimulate(const std::string& path) {
+    if (path.empty()) {
+        std::cout << "Usage: simulate <file>\n";
+        return;
+    }
+    std::cout << "Simulating " << path << "\n" << std::fixed << std::setprecision(1);
+    for (int agents = 1; agents <= 2; ++agents) {
+        SimResult r;
+        if (!simulateDay(path, agents, r)) {
+            std::cout << "Could not open " << path << ".\n";
+            return;
+        }
+        if (r.ticketsServed == 0) {
+            std::cout << "No tickets to simulate.\n";
+            return;
+        }
+        if (agents == 1 && !r.inOrder)
+            std::cout << "Warning: the file is not sorted by arrival time.\n";
+        std::cout << r.agents << (r.agents == 1 ? " agent:\n" : " agents:\n")
+                  << "  tickets served:    " << r.ticketsServed << "\n"
+                  << "  average wait:      " << r.averageWait << " min\n"
+                  << "  longest wait:      " << r.longestWait << " min (ticket #"
+                  << r.longestTicket.id << ", " << r.longestTicket.name << ")\n"
+                  << "  last ticket done:  " << formatTime(r.lastFinish) << "\n";
+    }
+}
+
 // Reads commands until quit or end of input
 int main() {
     HelpDesk desk;
@@ -183,6 +214,7 @@ int main() {
         else if (command == "undo") handleUndo(desk);
         else if (command == "load") handleLoad(desk, args);
         else if (command == "save") handleSave(desk, args);
+        else if (command == "simulate") handleSimulate(args);
         else if (command == "history") desk.history().print();
         else if (command == "help") printHelp();
         else if (command == "quit" || command == "exit") break;
