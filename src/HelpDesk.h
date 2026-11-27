@@ -8,9 +8,13 @@ class HelpDesk {
 public:
     HelpDesk(int queueCapacity = 200, int historyCapacity = 500);
 
-    bool addTicket(const std::string& name, const std::string& category, int minutes, Ticket& created);
+    bool addTicket(const std::string& name, const std::string& category, int minutes, Ticket& created, int arrival = 0);
     bool serveNext(Ticket& servedTicket);
     bool cancelTicket(int id, Ticket& cancelled);
+    bool undo(Action& undone);
+
+    bool loadFile(const std::string& path, int& loaded, std::vector<int>& badLines);
+    bool saveFile(const std::string& path) const;
 
     int positionOfId(int id) const;
     int positionOfName(const std::string& name) const;

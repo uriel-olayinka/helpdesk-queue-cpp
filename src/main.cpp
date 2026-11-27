@@ -1,16 +1,9 @@
-#include <cctype>
 #include <iostream>
 #include <sstream>
 #include <string>
+#include <vector>
 #include "HelpDesk.h"
-
-// Removes spaces, tabs and \r from both ends of a string
-std::string trim(const std::string& s) {
-    size_t start = s.find_first_not_of(" \t\r");
-    if (start == std::string::npos) return "";
-    size_t end = s.find_last_not_of(" \t\r");
-    return s.substr(start, end - start + 1);
-}
+#include "Utils.h"
 
 // Shows a prompt and returns the trimmed answer
 std::string ask(const std::string& prompt) {
@@ -18,15 +11,6 @@ std::string ask(const std::string& prompt) {
     std::string answer;
     std::getline(std::cin, answer);
     return trim(answer);
-}
-
-// Converts text to a positive whole number, or returns -1 if it isn't one
-int toPositiveInt(const std::string& text) {
-    if (text.empty() || text.size() > 6) return -1;
-    for (char c : text)
-        if (!std::isdigit(static_cast<unsigned char>(c))) return -1;
-    int value = std::stoi(text);
-    return value > 0 ? value : -1;
 }
 
 // Lists the available commands
@@ -38,6 +22,9 @@ void printHelp() {
               << "  search id <number>    find a ticket by id\n"
               << "  search name <name>    find a ticket by student name\n"
               << "  cancel <id>           remove a ticket from the line\n"
+              << "  undo                  reverse the last add, serve or cancel\n"
+              << "  load <file>           add tickets from a CSV file\n"
+              << "  save <file>           save the waiting line to a CSV file\n"
               << "  history               show the action log (newest first)\n"
               << "  help                  show this list\n"
               << "  quit                  exit\n";
@@ -48,20 +35,22 @@ void handleAdd(HelpDesk& desk) {
     std::string name = ask("  Student name: ");
     std::string category = ask("  Category: ");
     int minutes = toPositiveInt(ask("  Minutes needed: "));
-    if (name.empty() || category.empty() || minutes == -1) {
-        std::cout << "Ticket not added: name and category can't be blank, "
-                     "and minutes must be a positive whole number.\n";
+    int arrival = parseTime(ask("  Arrival time (HH:MM): "));
+    bool hasComma = name.find(',') != std::string::npos || category.find(',') != std::string::npos;
+    if (name.empty() || category.empty() || hasComma || minutes == -1 || arrival == -1) {
+        std::cout << "Ticket not added: name and category can't be blank or contain commas, "
+                     "minutes must be a positive whole number, and the time must look like 09:05.\n";
         return;
     }
     Ticket t;
-    if (!desk.addTicket(name, category, minutes, t)) {
+    if (!desk.addTicket(name, category, minutes, t, arrival)) {
         std::cout << "The queue is full. Ticket not added.\n";
         return;
     }
     std::cout << "Added ticket #" << t.id << " at position " << desk.line().size() << ".\n";
 }
 
-// Serves front ticket
+// Serves the front ticket
 void handleServe(HelpDesk& desk) {
     Ticket t;
     if (!desk.serveNext(t)) {
@@ -118,6 +107,56 @@ void handleCancel(HelpDesk& desk, const std::string& args) {
     printTicket(t);
 }
 
+// Reverses the most recent action and says what changed
+void handleUndo(HelpDesk& desk) {
+    Action a;
+    if (!desk.undo(a)) {
+        std::cout << "Nothing to undo.\n";
+        return;
+    }
+    const Ticket& t = a.ticket;
+    if (a.type == ActionType::Add)
+        std::cout << "Undid add: ticket #" << t.id << " (" << t.name << ") removed from the line.\n";
+    else if (a.type == ActionType::Serve)
+        std::cout << "Undid serve: ticket #" << t.id << " (" << t.name << ") is back at the front.\n";
+    else
+        std::cout << "Undid cancel: ticket #" << t.id << " (" << t.name << ") is back at position "
+                  << a.position + 1 << ".\n";
+}
+
+// Handles "load <file>"
+void handleLoad(HelpDesk& desk, const std::string& path) {
+    if (path.empty()) {
+        std::cout << "Usage: load <file>\n";
+        return;
+    }
+    int loaded = 0;
+    std::vector<int> badLines;
+    if (!desk.loadFile(path, loaded, badLines)) {
+        std::cout << "Could not open " << path << ".\n";
+        return;
+    }
+    std::cout << "Loaded " << loaded << " ticket(s) from " << path << ".\n";
+    if (!badLines.empty()) {
+        std::cout << "Skipped " << badLines.size() << " bad line(s):";
+        for (int n : badLines) std::cout << " " << n;
+        std::cout << "\n";
+    }
+}
+
+// Handles "save <file>"
+void handleSave(const HelpDesk& desk, const std::string& path) {
+    if (path.empty()) {
+        std::cout << "Usage: save <file>\n";
+        return;
+    }
+    if (!desk.saveFile(path)) {
+        std::cout << "Could not write " << path << ".\n";
+        return;
+    }
+    std::cout << "Saved " << desk.line().size() << " waiting ticket(s) to " << path << ".\n";
+}
+
 // Reads commands until quit or end of input
 int main() {
     HelpDesk desk;
@@ -141,6 +180,9 @@ int main() {
         else if (command == "print") desk.line().print();
         else if (command == "search") handleSearch(desk, args);
         else if (command == "cancel") handleCancel(desk, args);
+        else if (command == "undo") handleUndo(desk);
+        else if (command == "load") handleLoad(desk, args);
+        else if (command == "save") handleSave(desk, args);
         else if (command == "history") desk.history().print();
         else if (command == "help") printHelp();
         else if (command == "quit" || command == "exit") break;

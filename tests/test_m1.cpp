@@ -5,7 +5,7 @@
 
 // Builds a test ticket
 Ticket make(int id, const std::string& name, int minutes) {
-    return Ticket{id, name, "Wi-Fi", minutes};
+    return Ticket{id, name, "Wi-Fi", minutes, 0};
 }
 
 // Queue with nothing in it

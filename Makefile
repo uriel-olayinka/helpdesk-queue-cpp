@@ -12,11 +12,15 @@ test_m1: $(CORE) tests/test_m1.cpp $(HEADERS)
 test_m2: $(CORE) tests/test_m2.cpp $(HEADERS)
 	$(CXX) $(CXXFLAGS) $(CORE) tests/test_m2.cpp -o test_m2
 
-test: test_m1 test_m2
+test_m3: $(CORE) tests/test_m3.cpp $(HEADERS)
+	$(CXX) $(CXXFLAGS) $(CORE) tests/test_m3.cpp -o test_m3
+
+test: test_m1 test_m2 test_m3
 	./test_m1
 	./test_m2
+	./test_m3
 
 clean:
-	rm -f helpdesk test_m1 test_m2
+	rm -f helpdesk test_m1 test_m2 test_m3
 
 .PHONY: test clean
